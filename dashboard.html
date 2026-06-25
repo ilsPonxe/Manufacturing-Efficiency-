@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manufacturing Efficiency Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>⚡ MFG</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#dashboard" class="nav-item active" onclick="goTo('dashboard')">📊 Dashboard</a>
+            <a href="#report" class="nav-item" onclick="goTo('report')">📝 Reportar</a>
+            <a href="#historial" class="nav-item" onclick="goTo('historial')">📋 Historial</a>
+            <div id="adminMenu" style="display: none;">
+                <a href="#config" class="nav-item" onclick="goTo('config')">⚙️ Configuración</a>
+                <a href="#usuarios" class="nav-item" onclick="goTo('usuarios')">👥 Usuarios</a>
+            </div>
+            <hr>
+            <div class="user-info">
+                <small id="username"></small>
+                <small id="userRole"></small>
+            </div>
+            <button onclick="logout()" class="logout-btn">🚪 Salir</button>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboard" class="view active">
+            <div class="header">
+                <h1>📊 Dashboard de Eficiencia</h1>
+                <div class="header-controls">
+                    <input type="date" id="dashDate" onchange="loadDashboard()">
+                    <select id="dashMonth" onchange="loadDashboard()">
+                        <option value="">Mes actual</option>
+                    </select>
+                    <select id="dashBU" onchange="loadDashboard()">
+                        <option value="">Todas las BU</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="kpi-grid" id="kpiGrid"></div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Eficiencia Diaria</h3>
+                    <canvas id="chart-daily-efficiency"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Eficiencia MTD</h3>
+                    <canvas id="chart-mtd-efficiency"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Producción vs Requisito</h3>
+                    <canvas id="chart-production"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Absorción Real vs Requerida</h3>
+                    <canvas id="chart-absorption"></canvas>
+                </div>
+            </div>
+
+            <div class="tables-grid">
+                <div class="table-card">
+                    <h3>Resumen por BU - Hoy</h3>
+                    <table id="table-bu-daily"></table>
+                </div>
+                <div class="table-card">
+                    <h3>Resumen por Producto - Hoy</h3>
+                    <table id="table-product-daily"></table>
+                </div>
+            </div>
+        </div>
+
+        <!-- REPORT VIEW -->
+        <div id="report" class="view">
+            <div class="header">
+                <h1>📝 Reportar Producción Diaria</h1>
+            </div>
+
+            <div class="form-container">
+                <form id="reportForm" onsubmit="submitReport(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Fecha *</label>
+                            <input type="date" id="report_date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Mes *</label>
+                            <select id="report_month" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>BU *</label>
+                            <select id="report_bu" required onchange="loadReportProducts()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Producto *</label>
+                            <select id="report_product" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Turno</label>
+                            <select id="report_shift">
+                                <option value="Turno 1">Turno 1</option>
+                                <option value="Turno 2">Turno 2</option>
+                                <option value="Turno 3">Turno 3</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Unidades Producidas *</label>
+                            <input type="number" id="report_units" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Horas Trabajadas *</label>
+                            <input type="number" id="report_hours" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Overtime</label>
+                            <input type="number" id="report_overtime" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>Headcount</label>
+                            <input type="number" id="report_headcount" step="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Razón de Variación</label>
+                            <input type="text" id="report_variation">
+                        </div>
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Comentarios</label>
+                        <textarea id="report_comments" rows="3"></textarea>
+                    </div>
+
+                    <div class="metrics-preview">
+                        <div class="metric">
+                            <span>Horas Estándar Ganadas</span>
+                            <strong id="preview_std_hrs">-</strong>
+                        </div>
+                        <div class="metric">
+                            <span>Eficiencia</span>
+                            <strong id="preview_efficiency">-</strong>
+                        </div>
+                        <div class="metric">
+                            <span>Estado</span>
+                            <strong id="preview_status">-</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">💾 Guardar</button>
+                        <button type="reset" class="btn btn-secondary">🔄 Limpiar</button>
+                    </div>
+                </form>
+
+                <div id="reportsList" class="reports-list"></div>
+            </div>
+        </div>
+
+        <!-- HISTORY VIEW -->
+        <div id="historial" class="view">
+            <div class="header">
+                <h1>📋 Historial de Reportes</h1>
+            </div>
+
+            <div class="table-container">
+                <table id="historyTable">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>BU</th>
+                            <th>Producto</th>
+                            <th>Unidades</th>
+                            <th>Horas</th>
+                            <th>Eficiencia</th>
+                            <th>Reportado por</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- CONFIG VIEW (Admin only) -->
+        <div id="config" class="view">
+            <div class="header">
+                <h1>⚙️ Configuración</h1>
+            </div>
+
+            <div class="config-tabs">
+                <button class="tab-btn active" onclick="switchTab('bus-config')">Business Units</button>
+                <button class="tab-btn" onclick="switchTab('products-config')">Productos</button>
+                <button class="tab-btn" onclick="switchTab('calendar-config')">Calendario</button>
+            </div>
+
+            <div id="bus-config" class="tab-content active">
+                <h3>Business Units</h3>
+                <form onsubmit="addBU(event)">
+                    <div class="form-grid">
+                        <input type="text" placeholder="Nombre BU" id="bu_name" required>
+                        <input type="number" placeholder="Meta Eficiencia %" id="bu_target" value="95" min="0" max="150" step="0.1">
+                        <button type="submit" class="btn btn-primary">➕ Agregar BU</button>
+                    </div>
+                </form>
+                <div id="buList"></div>
+            </div>
+
+            <div id="products-config" class="tab-content">
+                <h3>Productos</h3>
+                <form onsubmit="addProduct(event)">
+                    <div class="form-grid">
+                        <select id="product_bu" required></select>
+                        <input type="text" placeholder="Nombre Producto" id="product_name" required>
+                        <input type="number" placeholder="Standard Hours" id="product_std_hrs" step="0.01" required>
+                        <input type="number" placeholder="Requisito Diario" id="product_daily" step="0.01">
+                        <button type="submit" class="btn btn-primary">➕ Agregar Producto</button>
+                    </div>
+                </form>
+                <div id="productList"></div>
+            </div>
+
+            <div id="calendar-config" class="tab-content">
+                <h3>Calendario Laboral</h3>
+                <div id="calendarList"></div>
+            </div>
+        </div>
+
+        <!-- USERS VIEW (Admin only) -->
+        <div id="usuarios" class="view">
+            <div class="header">
+                <h1>👥 Gestión de Usuarios</h1>
+            </div>
+
+            <form onsubmit="addUser(event)" class="form-container">
+                <div class="form-grid">
+                    <input type="text" placeholder="Usuario" id="new_username" required>
+                    <input type="password" placeholder="Contraseña" id="new_password" required>
+                    <input type="email" placeholder="Email" id="new_email">
+                    <select id="new_role">
+                        <option value="3">Viewer</option>
+                        <option value="2">Supervisor</option>
+                        <option value="1">Administrador</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">➕ Crear Usuario</button>
+                </div>
+            </form>
+
+            <div class="table-container">
+                <table id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>Usuario</th>
+                            <th>Email</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
