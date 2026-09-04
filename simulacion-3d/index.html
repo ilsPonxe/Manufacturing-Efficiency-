@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<title>LineSim 3D · Simulación de Línea de Producción</title>
+<meta name="description" content="Simulador 3D de líneas de producción: estaciones, takt time, WIP y balanceo what-if.">
+<meta name="theme-color" content="#0b0d13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LineSim 3D">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">🏭</span>
+      <div class="brand-text">
+        <strong>LineSim 3D</strong>
+        <small>Simulación de línea de producción</small>
+      </div>
+    </div>
+
+    <div class="kpi-strip" id="kpiStrip"><!-- chips inyectados por JS --></div>
+
+    <div class="playbar">
+      <button id="btnPlay" class="btn-icon btn-primary" title="Reproducir / Pausar" aria-label="Reproducir">▶</button>
+      <button id="btnReset" class="btn-icon" title="Reiniciar simulación" aria-label="Reiniciar">⟲</button>
+      <div class="speed-group" role="group" aria-label="Velocidad de simulación">
+        <button class="speed-btn active" data-speed="1">1×</button>
+        <button class="speed-btn" data-speed="5">5×</button>
+        <button class="speed-btn" data-speed="20">20×</button>
+        <button class="speed-btn" data-speed="60">60×</button>
+      </div>
+      <button id="btnWhatIf" class="btn-pill" title="Activar modo What-If">🧪 What-If</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <canvas id="glcanvas"></canvas>
+
+    <div class="stage-vignette"></div>
+
+    <div id="hudOverlay" class="hud-overlay" aria-hidden="true"></div>
+
+    <div class="sim-clock" id="simClock">
+      <div class="sim-clock-row"><span class="dot"></span><span id="simTimeLabel">00:00:00</span></div>
+      <div class="sim-clock-row muted"><span id="unitsLabel">0 uds</span></div>
+    </div>
+
+    <div class="whatif-badge" id="whatifBadge" hidden>🧪 MODO WHAT-IF — los cambios no afectan la línea real</div>
+
+    <div class="install-hint" id="installHint" hidden>
+      <span>📲 Instala esta app: toca <strong>Compartir</strong> → <strong>Agregar a pantalla de inicio</strong></span>
+      <button id="installHintClose" aria-label="Cerrar">✕</button>
+    </div>
+
+    <button id="panelToggle" class="panel-toggle-fab" aria-label="Abrir panel de configuración">
+      <span>⚙️</span>
+    </button>
+  </main>
+
+  <aside id="panel" class="panel">
+    <div class="panel-handle" id="panelHandle"></div>
+    <nav class="panel-tabs" id="panelTabs">
+      <button class="tab-btn active" data-tab="stations">Estaciones</button>
+      <button class="tab-btn" data-tab="demand">Demanda</button>
+      <button class="tab-btn" data-tab="whatif">What-If</button>
+      <button class="tab-btn" data-tab="balance">Balanceo</button>
+    </nav>
+
+    <div class="panel-body">
+
+      <section id="tab-stations" class="tab-pane active">
+        <div class="pane-header">
+          <h3>Estaciones de trabajo</h3>
+          <button id="btnAddStation" class="btn-small btn-primary">+ Añadir</button>
+        </div>
+        <div id="stationList" class="station-list"></div>
+      </section>
+
+      <section id="tab-demand" class="tab-pane">
+        <h3>Demanda &amp; Takt Time</h3>
+        <div class="form-grid">
+          <label>Demanda diaria (uds/día)
+            <input type="number" id="inDemand" min="1" step="1">
+          </label>
+          <label>Turnos / día
+            <input type="number" id="inShifts" min="1" max="4" step="1">
+          </label>
+          <label>Horas por turno
+            <input type="number" id="inShiftHours" min="1" max="24" step="0.5">
+          </label>
+          <label>Descansos (min/turno)
+            <input type="number" id="inBreak" min="0" max="240" step="5">
+          </label>
+        </div>
+        <div class="takt-result" id="taktResult"></div>
+        <h4 class="chart-title">Tiempo de ciclo por estación vs Takt Time</h4>
+        <canvas id="taktChart" class="chart-canvas" height="180"></canvas>
+        <div class="legend-row">
+          <span class="legend-dot ok"></span> Dentro de takt
+          <span class="legend-dot bad"></span> Cuello de botella
+          <span class="legend-line"></span> Takt time
+        </div>
+      </section>
+
+      <section id="tab-whatif" class="tab-pane">
+        <h3>Escenario What-If</h3>
+        <p class="hint-text">Activa el modo What-If para editar la línea sin afectar la simulación real. Compara resultados y aplica los cambios si te convencen.</p>
+        <div class="whatif-actions">
+          <button id="btnWhatIfEnter" class="btn-primary btn-block">🧪 Activar modo What-If</button>
+          <div id="whatifApplyRow" class="whatif-apply-row" hidden>
+            <button id="btnWhatIfApply" class="btn-primary">✔ Aplicar a la línea real</button>
+            <button id="btnWhatIfDiscard" class="btn-ghost">✕ Descartar</button>
+          </div>
+        </div>
+        <h4 class="chart-title">Comparación: Real vs What-If</h4>
+        <canvas id="whatifChart" class="chart-canvas" height="180"></canvas>
+        <div id="whatifCompareTable" class="compare-table"></div>
+      </section>
+
+      <section id="tab-balance" class="tab-pane">
+        <h3>Balanceo de línea</h3>
+        <p class="hint-text">Sugiere automáticamente cuántos empleados asignar a cada estación (edita en modo What-If para no afectar la línea real).</p>
+        <div class="balance-actions">
+          <button id="btnBalanceTakt" class="btn-secondary btn-block">🎯 Auto-balancear a Takt Time</button>
+          <div class="balance-fixed-row">
+            <label>Operadores totales disponibles
+              <input type="number" id="inFixedHeadcount" min="1" step="1">
+            </label>
+            <button id="btnBalanceFixed" class="btn-secondary">⚖ Distribuir</button>
+          </div>
+        </div>
+        <div id="balanceSummary" class="balance-summary"></div>
+      </section>
+
+    </div>
+  </aside>
+
+</div>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/humanoid.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/simulation.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

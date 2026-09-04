@@ -13,6 +13,7 @@ app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.static('public'));
+app.use('/simulacion-3d', express.static('simulacion-3d'));
 
 app.use(session({
   secret: 'manufacturing-secret-key-2024',
