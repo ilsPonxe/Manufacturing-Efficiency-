@@ -501,3 +501,42 @@ tr:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Dancing clown easter egg */
+.dancing-clown {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  font-size: 48px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  z-index: 999;
+  animation: clown-dance 0.9s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.dancing-clown:hover {
+  animation-duration: 0.35s;
+}
+
+@keyframes clown-dance {
+  0% {
+    transform: translateY(0) rotate(-15deg) scale(1);
+  }
+  20% {
+    transform: translateY(-18px) rotate(10deg) scale(1.05);
+  }
+  40% {
+    transform: translateY(0) rotate(-10deg) scale(0.95);
+  }
+  60% {
+    transform: translateY(-10px) rotate(15deg) scale(1.05);
+  }
+  80% {
+    transform: translateY(0) rotate(-8deg) scale(1);
+  }
+  100% {
+    transform: translateY(0) rotate(-15deg) scale(1);
+  }
+}
